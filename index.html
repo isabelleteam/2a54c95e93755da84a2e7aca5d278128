@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Use Disclosure — Table Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600&family=Source+Sans+3:wght@300;400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<style>
+:root {
+  --navy:    #1A3A5C;
+  --blue:    #2563EB;
+  --blue-lt: #EFF6FF;
+  --bg:      #F8FAFC;
+  --surface: #FFFFFF;
+  --border:  #CBD5E1;
+  --border-dk:#94A3B8;
+  --text:    #1E293B;
+  --muted:   #64748B;
+  --faint:   #94A3B8;
+  --success: #059669;
+  --danger:  #DC2626;
+  --radius:  5px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Source Sans 3', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+  min-height: 100vh;
+}
+
+/* ── Page shell ── */
+.page { max-width: 800px; margin: 0 auto; padding: 0 1.5rem 5rem; }
+
+/* ── Top bar ── */
+.topbar {
+  background: var(--navy);
+  color: #fff;
+  padding: 0 1.5rem;
+  margin-bottom: 2rem;
+}
+.topbar-inner {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 1.1rem 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+.topbar h1 {
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.topbar-sub { font-size: 12px; color: #94B4C8; }
+
+.lead {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 1.75rem;
+  max-width: 640px;
+  line-height: 1.7;
+}
+
+/* ── Sections ── */
+.section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--navy);
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  overflow: hidden;
+}
+
+.section-head {
+  padding: 9px 14px;
+  background: #F1F5F9;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--navy);
+  min-width: 18px;
+}
+
+.section-title { font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.01em; }
+.section-sub   { font-size: 11px; color: var(--faint); }
+.badge-opt     { font-size: 10px; color: var(--faint); border: 1px solid var(--border); border-radius: 3px; padding: 1px 5px; font-family: 'JetBrains Mono', monospace; margin-left: 4px; }
+
+.section-body { padding: 14px 16px; }
+
+/* ── Form controls ── */
+.check-group, .radio-group { display: flex; flex-direction: column; gap: 8px; }
+
+.check-item, .radio-item {
+  display: flex; align-items: flex-start; gap: 8px;
+  font-size: 13px; cursor: pointer; user-select: none;
+}
+.check-item input, .radio-item input {
+  margin-top: 3px; flex-shrink: 0;
+  accent-color: var(--navy); cursor: pointer;
+}
+
+input[type=text], input[type=url], select, textarea {
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  width: 100%;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(37,99,235,0.12);
+}
+
+.other-input { margin-top: 6px; display: none; }
+
+/* ── Model cards ── */
+.model-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #FAFBFC;
+}
+.model-card-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 10px;
+}
+.model-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px; font-weight: 500;
+  color: var(--navy);
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.remove-btn {
+  font-size: 11px; font-family: 'Source Sans 3', sans-serif;
+  color: var(--faint); background: none;
+  border: 1px solid var(--border); border-radius: 3px;
+  padding: 2px 8px; cursor: pointer;
+  transition: color .15s, border-color .15s;
+}
+.remove-btn:hover { color: var(--danger); border-color: var(--danger); }
+
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label {
+  font-size: 10px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.field input, .field select { height: 30px; font-size: 12px; }
+
+.full-field { margin-bottom: 8px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+.add-model-btn {
+  width: 100%; padding: 8px;
+  font-family: 'Source Sans 3', sans-serif; font-size: 12px; font-weight: 600;
+  color: var(--navy);
+  background: var(--surface);
+  border: 1px dashed var(--border-dk);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.add-model-btn:hover { background: var(--blue-lt); border-color: var(--blue); }
+
+/* ── Prompt disclosure sub ── */
+.radio-sub {
+  margin-left: 22px; margin-top: 7px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: none;
+}
+.radio-sub input { font-size: 12px; }
+
+/* ── Human validation sub-options ── */
+.sub-options-block {
+  margin-top: 8px; margin-left: 22px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  display: none; flex-direction: column; gap: 7px;
+}
+.sub-label {
+  font-size: 10px; font-weight: 600; color: var(--faint);
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 1px;
+}
+.subcheck { font-size: 12px; display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+.subcheck input { accent-color: var(--navy); cursor: pointer; flex-shrink: 0; }
+.subcheck-other-row { display: flex; align-items: center; gap: 8px; }
+.subcheck-other-row input[type=text] {
+  flex: 1; font-size: 11px; padding: 4px 7px;
+  border: 1px solid var(--border); border-radius: 4px;
+  background: var(--surface); color: var(--text); display: none;
+}
+
+.yesno { display: flex; gap: 20px; }
+.yesno label { display: flex; align-items: center; gap: 7px; font-size: 13px; cursor: pointer; }
+.yesno input { accent-color: var(--navy); }
+
+/* ── Action row ── */
+.action-row {
+  display: flex; gap: 8px; margin-top: 1.25rem; flex-wrap: wrap; align-items: center;
+}
+
+.btn-primary {
+  padding: 10px 24px;
+  font-family: 'Source Sans 3', sans-serif; font-size: 13px; font-weight: 600;
+  color: #fff; background: var(--navy);
+  border: none; border-radius: var(--radius);
+  cursor: pointer; transition: opacity .15s; white-space: nowrap;
+}
+.btn-primary:hover { opacity: 0.88; }
+
+.btn-ghost {
+  padding: 10px 16px;
+  font-family: 'Source Sans 3', sans-serif; font-size: 13px;
+  color: var(--muted); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  cursor: pointer; transition: all .15s; white-space: nowrap;
+}
+.btn-ghost:hover { border-color: var(--border-dk); color: var(--text); }
+
+/* ── Output ── */
+.output-wrap {
+  margin-top: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: none;
+}
+
+.output-head {
+  padding: 10px 16px;
+  background: var(--navy);
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 8px;
+}
+.output-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px; font-weight: 500; color: #fff;
+  letter-spacing: 0.04em; text-transform: uppercase;
+}
+
+.export-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.exp-btn {
+  font-size: 11px; font-family: 'Source Sans 3', sans-serif;
+  padding: 4px 11px;
+  border-radius: 3px;
+  cursor: pointer; white-space: nowrap;
+  transition: all .15s;
+}
+.exp-btn.copy   { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: #fff; }
+.exp-btn.copy:hover { background: rgba(255,255,255,.22); }
+.exp-btn.copy.done  { background: rgba(5,150,105,.25); border-color: #6EE7B7; color: #6EE7B7; }
+.exp-btn.word   { background: rgba(37,99,235,.15); border: 1px solid #93C5FD; color: #BFDBFE; }
+.exp-btn.word:hover { background: rgba(37,99,235,.25); }
+.exp-btn.pdf    { background: rgba(220,38,38,.15); border: 1px solid #FCA5A5; color: #FECACA; }
+.exp-btn.pdf:hover  { background: rgba(220,38,38,.25); }
+
+.output-tabs { display: flex; border-bottom: 1px solid var(--border); background: #F8FAFC; }
+.tab {
+  font-size: 12px; font-family: 'JetBrains Mono', monospace;
+  padding: 8px 16px; cursor: pointer;
+  color: var(--faint); border: none;
+  border-bottom: 2px solid transparent;
+  background: none; transition: color .15s; letter-spacing: 0.02em;
+}
+.tab.active { color: var(--navy); border-bottom-color: var(--navy); }
+
+.output-body { padding: 16px; overflow-x: auto; }
+
+.table-preview { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 400px; }
+.table-preview th {
+  text-align: left; padding: 6px 10px;
+  background: #F1F5F9;
+  border: 1px solid var(--border);
+  font-size: 10px; font-weight: 600; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+  font-family: 'Source Sans 3', sans-serif;
+}
+.table-preview td {
+  padding: 7px 10px; border: 1px solid var(--border);
+  vertical-align: top; font-size: 12px; line-height: 1.5;
+}
+.table-preview tr:nth-child(even) td { background: #F8FAFC; }
+.dim-cell { font-weight: 600; color: var(--navy); white-space: nowrap; font-size: 11px; }
+
+.code-out {
+  font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  white-space: pre; overflow-x: auto; color: var(--text);
+  line-height: 1.7; background: #0F172A; color: #E2E8F0;
+  padding: 14px; border-radius: var(--radius);
+}
+
+.hidden { display: none !important; }
+
+footer {
+  margin-top: 4rem; padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 11px; color: var(--faint);
+  text-align: center; line-height: 1.8;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <h1>AI Use Disclosure</h1>
+    <span class="topbar-sub">Table generator for academic papers</span>
+  </div>
+</div>
+
+<div class="page">
+
+<p class="lead">Complete the fields below to generate a structured disclosure table. Export to Markdown, LaTeX, Word, or PDF. All processing happens in your browser — no data is sent anywhere.</p>
+
+<!-- 1. Purpose -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-num">01</span>
+    <span class="section-title">Purpose</span>
+    <span class="section-sub">— select one or more</span>
+  </div>
+  <div class="section-body">
+    <div class="check-group">
+      <label class="check-item"><input type="checkbox" name="purpose" value="Labelling / annotation"><span>Labelling / annotation</span></label>
+      <label class="check-item"><input type="checkbox" name="purpose" value="Data generation / prediction"><span>Data generation / prediction</span></label>
+      <label class="check-item"><input type="checkbox" name="purpose" value="AI-participant interaction"><span>AI-participant interaction</span></label>
+      <div>
+        <label class="check-item"><input type="checkbox" name="purpose" value="other-purpose" id="purpose-other-check"><span>Other — please specify</span></label>
+        <input type="text" class="other-input" id="purpose-other-text" placeholder="Describe other purpose...">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Model -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-num">02</span>
+    <span class="section-title">Model(s)</span>
+    <span class="section-sub">— add one or more</span>
+  </div>
+  <div class="section-body">
+    <div id="model-list"></div>
+    <button class="add-model-btn" onclick="addModel()">+ Add model</button>
+  </div>
+</div>
+
+<!-- 3. Prompt disclosure -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-num">03</span>
+    <span class="section-title">Prompt disclosure</span>
+  </div>
+  <div class="section-body">
+    <div class="radio-group">
+      <div>
+        <label class="radio-item"><input type="radio" name="prompt_disc" value="verbatim"><span>Verbatim</span></label>
+        <div class="radio-sub" id="sub-verbatim">
+          <input type="text" id="verbatim-loc" placeholder="Where to find it — e.g. Appendix B, https://osf.io/xyz">
+        </div>
+      </div>
+      <div>
+        <label class="radio-item"><input type="radio" name="prompt_disc" value="exemplary"><span>Exemplary / partially</span></label>
+        <div class="radio-sub" id="sub-exemplary">
+          <input type="text" id="exemplary-loc" placeholder="Where to find it — e.g. Appendix C, https://github.com/...">
+        </div>
+      </div>
+      <label class="radio-item"><input type="radio" name="prompt_disc" value="not_at_all"><span>Not disclosed</span></label>
+    </div>
+  </div>
+</div>
+
+<!-- 4. Prompt variation -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-num">04</span>
+    <span class="section-title">Prompt variation</span>
+    <span class="badge-opt">optional</span>
+  </div>
+  <div class="section-body">
+    <div class="yesno">
+      <label><input type="radio" name="prompt_var" value="Yes"> Yes</label>
+      <label><input type="radio" name="prompt_var" value="No"> No</label>
+      <label><input type="radio" name="prompt_var" value="Not specified"> Not specified</label>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Validation -->
+<div class="section">
+  <div class="section-head">
+    <span class="section-num">05</span>
+    <span class="section-title">Validation</span>
+    <span class="badge-opt">optional</span>
+  </div>
+  <div class="section-body">
+    <div class="check-group">
+      <div>
+        <label class="check-item"><input type="checkbox" name="validation" value="human" id="val-human"><span>Human</span></label>
+        <div class="sub-options-block" id="val-human-sub">
+          <div class="sub-label">Select data type(s)</div>
+          <label class="subcheck"><input type="checkbox" name="val_human_type" value="Survey response"> Survey response</label>
+          <label class="subcheck"><input type="checkbox" name="val_human_type" value="Behavioural / field data"> Behavioural / field data</label>
+          <label class="subcheck"><input type="checkbox" name="val_human_type" value="Experiment (lab)"> Experiment (lab)</label>
+          <label class="subcheck"><input type="checkbox" name="val_human_type" value="Expert judgement / annotation"> Expert judgement / annotation</label>
+          <label class="subcheck"><input type="checkbox" name="val_human_type" value="Crowd-sourced (e.g. MTurk, Prolific)"> Crowd-sourced (e.g. MTurk, Prolific)</label>
+          <div class="subcheck-other-row">
+            <label class="subcheck"><input type="checkbox" name="val_human_type" value="other-human" id="val-human-other-check"> Other</label>
+            <input type="text" id="val-human-other-text" placeholder="specify...">
+          </div>
+        </div>
+      </div>
+      <label class="check-item"><input type="checkbox" name="validation" value="Other models (see detail 2.2)"><span>Other models (see detail 2.2)</span></label>
+      <div>
+        <label class="check-item"><input type="checkbox" name="validation" value="other-validation" id="val-other-check"><span>Other methods</span></label>
+        <input type="text" class="other-input" id="val-other-text" placeholder="Describe other validation method...">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Actions -->
+<div class="action-row">
+  <button class="btn-primary" onclick="generateTable()">Generate table →</button>
+  <button class="btn-ghost" onclick="resetForm()">Reset form</button>
+</div>
+
+<!-- Output -->
+<div class="output-wrap" id="output-section">
+  <div class="output-head">
+    <span class="output-label">Output</span>
+    <div class="export-btns">
+      <button class="exp-btn copy" id="copy-btn" onclick="copyActive()">Copy</button>
+      <button class="exp-btn word" onclick="downloadWord()">↓ .docx</button>
+      <button class="exp-btn pdf"  onclick="downloadPDF()">↓ .pdf</button>
+    </div>
+  </div>
+  <div class="output-tabs">
+    <button class="tab active" onclick="switchTab('preview',this)">Preview</button>
+    <button class="tab" onclick="switchTab('markdown',this)">Markdown</button>
+    <button class="tab" onclick="switchTab('latex',this)">LaTeX</button>
+  </div>
+  <div class="output-body">
+    <div id="tab-preview"><table class="table-preview" id="preview-table"></table></div>
+    <div id="tab-markdown" class="hidden"><div class="code-out" id="md-out"></div></div>
+    <div id="tab-latex"   class="hidden"><div class="code-out" id="latex-out"></div></div>
+  </div>
+</div>
+
+<footer>
+  AI Use Disclosure Table Generator &mdash; open source, no data collected.<br>
+  Designed for use in academic and industry research papers.
+</footer>
+
+</div><!-- /page -->
+
+<script>
+/* ────────────────────────────────────────────
+   State
+──────────────────────────────────────────── */
+let modelCount = 0;
+window._data = null;
+
+/* ────────────────────────────────────────────
+   Model cards
+──────────────────────────────────────────── */
+function addModel() {
+  modelCount++;
+  const id = modelCount;
+  const div = document.createElement('div');
+  div.className = 'model-card';
+  div.id = 'model-' + id;
+  div.innerHTML = `
+    <div class="model-card-head">
+      <span class="model-label">Model ${id}</span>
+      ${id > 1 ? `<button class="remove-btn" onclick="removeModel(${id})">Remove</button>` : ''}
+    </div>
+    <div class="field full-field">
+      <label>Full version name (including snapshot)</label>
+      <input type="text" placeholder="e.g. claude-sonnet-4-20250514" data-f="version"/>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Method of access</label>
+        <select data-f="access"><option value="">—</option><option>API</option><option>Web interface</option><option>SDK</option><option>Batch API</option><option>Other</option></select>
+      </div>
+      <div class="field"><label>Use</label>
+        <select data-f="use"><option value="">—</option><option>Main results</option><option>Validation</option><option>Both</option></select>
+      </div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Temperature</label><input type="text" placeholder="e.g. 1.0" data-f="temperature"/></div>
+      <div class="field"><label>Top P</label><input type="text" placeholder="e.g. 0.9" data-f="topp"/></div>
+      <div class="field"><label>Top K</label><input type="text" placeholder="e.g. 50" data-f="topk"/></div>
+      <div class="field"><label>Batch size</label><input type="text" placeholder="e.g. 32" data-f="batch"/></div>
+      <div class="field"><label>Caching</label>
+        <select data-f="caching"><option value="">—</option><option>Yes</option><option>No</option></select>
+      </div>
+      <div class="field"><label>Seed</label>
+        <select data-f="seed"><option value="">—</option><option>Yes</option><option>No</option></select>
+      </div>
+    </div>`;
+  document.getElementById('model-list').appendChild(div);
+}
+
+function removeModel(id) {
+  const el = document.getElementById('model-' + id);
+  if (el) el.remove();
+}
+
+/* ────────────────────────────────────────────
+   Conditional visibility
+──────────────────────────────────────────── */
+document.getElementById('purpose-other-check').addEventListener('change', function() {
+  document.getElementById('purpose-other-text').style.display = this.checked ? 'block' : 'none';
+});
+document.querySelectorAll('input[name=prompt_disc]').forEach(r => {
+  r.addEventListener('change', function() {
+    document.getElementById('sub-verbatim').style.display = 'none';
+    document.getElementById('sub-exemplary').style.display = 'none';
+    if (this.value === 'verbatim')  document.getElementById('sub-verbatim').style.display = 'block';
+    if (this.value === 'exemplary') document.getElementById('sub-exemplary').style.display = 'block';
+  });
+});
+document.getElementById('val-human').addEventListener('change', function() {
+  document.getElementById('val-human-sub').style.display = this.checked ? 'flex' : 'none';
+});
+document.getElementById('val-human-other-check').addEventListener('change', function() {
+  document.getElementById('val-human-other-text').style.display = this.checked ? 'inline-block' : 'none';
+});
+document.getElementById('val-other-check').addEventListener('change', function() {
+  document.getElementById('val-other-text').style.display = this.checked ? 'block' : 'none';
+});
+
+/* ────────────────────────────────────────────
+   Reset
+──────────────────────────────────────────── */
+function resetForm() {
+  if (!confirm('Reset all fields?')) return;
+  document.querySelectorAll('input[type=checkbox], input[type=radio]').forEach(el => { el.checked = false; });
+  document.querySelectorAll('input[type=text], input[type=url], select').forEach(el => { el.value = ''; });
+  document.getElementById('purpose-other-text').style.display = 'none';
+  document.getElementById('sub-verbatim').style.display = 'none';
+  document.getElementById('sub-exemplary').style.display = 'none';
+  document.getElementById('val-human-sub').style.display = 'none';
+  document.getElementById('val-human-other-text').style.display = 'none';
+  document.getElementById('val-other-text').style.display = 'none';
+  document.getElementById('model-list').innerHTML = '';
+  modelCount = 0;
+  addModel();
+  document.getElementById('output-section').style.display = 'none';
+}
+
+/* ────────────────────────────────────────────
+   Data collection
+──────────────────────────────────────────── */
+function checked(name) {
+  return [...document.querySelectorAll(`input[name=${name}]:checked`)].map(x => x.value);
+}
+
+function collectData() {
+  const purposes = checked('purpose').map(p => {
+    if (p === 'other-purpose') {
+      const t = document.getElementById('purpose-other-text').value.trim();
+      return t ? 'Other: ' + t : 'Other';
+    }
+    return p;
+  });
+
+  const models = [];
+  document.querySelectorAll('.model-card').forEach(card => {
+    const g = f => { const el = card.querySelector(`[data-f="${f}"]`); return el && el.value ? el.value : '—'; };
+    models.push({ version: g('version'), access: g('access'), temperature: g('temperature'),
+      topp: g('topp'), topk: g('topk'), batch: g('batch'), caching: g('caching'),
+      seed: g('seed'), use: g('use') });
+  });
+
+  const pdR = document.querySelector('input[name=prompt_disc]:checked');
+  const pdVal = pdR ? pdR.value : '';
+  let pdText = '—';
+  if (pdVal === 'verbatim') {
+    const loc = document.getElementById('verbatim-loc').value.trim();
+    pdText = 'Verbatim' + (loc ? ' — ' + loc : '');
+  } else if (pdVal === 'exemplary') {
+    const loc = document.getElementById('exemplary-loc').value.trim();
+    pdText = 'Exemplary / partially' + (loc ? ' — ' + loc : '');
+  } else if (pdVal === 'not_at_all') {
+    pdText = 'Not disclosed';
+  }
+
+  const pvR = document.querySelector('input[name=prompt_var]:checked');
+  const pvVal = pvR ? pvR.value : '—';
+
+  const humanTypes = checked('val_human_type').map(v => {
+    if (v === 'other-human') {
+      const t = document.getElementById('val-human-other-text').value.trim();
+      return t ? 'Other: ' + t : 'Other';
+    }
+    return v;
+  });
+  const valList = checked('validation').map(v => {
+    if (v === 'human') return 'Human' + (humanTypes.length ? ' (' + humanTypes.join(', ') + ')' : '');
+    if (v === 'other-validation') {
+      const t = document.getElementById('val-other-text').value.trim();
+      return t ? 'Other: ' + t : 'Other methods';
+    }
+    return v;
+  });
+
+  return { purposes, models, pdText, pvVal, valList };
+}
+
+/* ────────────────────────────────────────────
+   Helpers
+──────────────────────────────────────────── */
+function modelFlat(m) {
+  return `${m.version}; access: ${m.access}; temp: ${m.temperature}; top P: ${m.topp}; top K: ${m.topk}; batch: ${m.batch}; caching: ${m.caching}; seed: ${m.seed}; use: ${m.use}`;
+}
+
+function modelHTML(m) {
+  return `<strong>${m.version}</strong><br><span style="color:var(--muted);font-size:11px">Access: ${m.access} | T: ${m.temperature} | Top P: ${m.topp} | Top K: ${m.topk}<br>Batch: ${m.batch} | Caching: ${m.caching} | Seed: ${m.seed}<br>Use: ${m.use}</span>`;
+}
+
+function escapeTex(s) {
+  return s
+    .replace(/\\/g, '\\textbackslash{}')
+    .replace(/&/g,  '\\&')
+    .replace(/%/g,  '\\%')
+    .replace(/\$/g, '\\$')
+    .replace(/#/g,  '\\#')
+    .replace(/_/g,  '\\_')
+    .replace(/\{/g, '\\{')
+    .replace(/\}/g, '\\}')
+    .replace(/~/g,  '\\textasciitilde{}')
+    .replace(/\^/g, '\\textasciicircum{}');
+}
+
+/* ────────────────────────────────────────────
+   Generate
+──────────────────────────────────────────── */
+function generateTable() {
+  const d = collectData();
+  window._data = d;
+  const multi = d.models.length > 1;
+  const purposeVal = d.purposes.join('; ') || '—';
+  const valVal     = d.valList.join('; ')  || '—';
+
+  /* ── Preview ── */
+  let html = `<thead><tr><th class="dim-cell" style="width:130px">Dimension</th>`;
+  if (multi) d.models.forEach((_, i) => { html += `<th>Model ${i+1}</th>`; });
+  else html += `<th>Details</th>`;
+  html += `</tr></thead><tbody>`;
+
+  [
+    { label: 'Purpose',           value: purposeVal,  isModel: false },
+    { label: 'Model',             value: '',          isModel: true  },
+    { label: 'Prompt disclosure', value: d.pdText,    isModel: false },
+    { label: 'Prompt variation',  value: d.pvVal,     isModel: false },
+    { label: 'Validation',        value: valVal,      isModel: false }
+  ].forEach(row => {
+    html += `<tr><td class="dim-cell">${row.label}</td>`;
+    if (row.isModel) {
+      if (multi) d.models.forEach(m => { html += `<td>${modelHTML(m)}</td>`; });
+      else html += `<td>${d.models.length ? modelHTML(d.models[0]) : '—'}</td>`;
+    } else {
+      if (multi) html += `<td colspan="${d.models.length}">${row.value}</td>`;
+      else html += `<td>${row.value}</td>`;
+    }
+    html += `</tr>`;
+  });
+  document.getElementById('preview-table').innerHTML = html + `</tbody>`;
+
+  /* ── Markdown ── */
+  let md = '';
+  if (!multi) {
+    md  = '| Dimension | Details |\n|:---|:---|\n';
+    md += `| **Purpose** | ${purposeVal} |\n`;
+    md += `| **Model** | ${d.models.length ? modelFlat(d.models[0]) : '—'} |\n`;
+    md += `| **Prompt disclosure** | ${d.pdText} |\n`;
+    md += `| **Prompt variation** | ${d.pvVal} |\n`;
+    md += `| **Validation** | ${valVal} |\n`;
+  } else {
+    const cols = d.models.map((_, i) => `Model ${i+1}`).join(' | ');
+    const sep  = d.models.map(() => ':---').join(' | ');
+    md  = `| Dimension | ${cols} |\n|:---|${sep}|\n`;
+    md += `| **Purpose** | ${d.models.map(() => purposeVal).join(' | ')} |\n`;
+    md += `| **Model** | ${d.models.map(m => modelFlat(m)).join(' | ')} |\n`;
+    md += `| **Prompt disclosure** | ${d.models.map(() => d.pdText).join(' | ')} |\n`;
+    md += `| **Prompt variation** | ${d.models.map(() => d.pvVal).join(' | ')} |\n`;
+    md += `| **Validation** | ${d.models.map(() => valVal).join(' | ')} |\n`;
+  }
+  document.getElementById('md-out').textContent = md;
+  window._md = md;
+
+  /* ── LaTeX ── */
+  const e = escapeTex;
+  const colSpec = multi ? `p{3.5cm}${d.models.map(() => 'p{' + Math.floor(10/d.models.length) + 'cm}').join('')}` : 'p{3.5cm}p{10cm}';
+  let tex = `% Requires \\usepackage{booktabs} in preamble\n`;
+  tex    += `\\begin{table}[htbp]\n\\centering\n\\small\n`;
+  tex    += `\\begin{tabular}{${colSpec}}\n\\toprule\n`;
+
+  if (!multi) {
+    tex += `\\textbf{Dimension} & \\textbf{Details} \\\\\n\\midrule\n`;
+    tex += `\\textbf{Purpose} & ${e(purposeVal)} \\\\\n`;
+    tex += `\\textbf{Model} & ${e(d.models.length ? modelFlat(d.models[0]) : '—')} \\\\\n`;
+    tex += `\\textbf{Prompt disclosure} & ${e(d.pdText)} \\\\\n`;
+    tex += `\\textbf{Prompt variation} & ${e(d.pvVal)} \\\\\n`;
+    tex += `\\textbf{Validation} & ${e(valVal)} \\\\\n`;
+  } else {
+    const hdr = d.models.map((_, i) => `\\textbf{Model ${i+1}}`).join(' & ');
+    tex += `\\textbf{Dimension} & ${hdr} \\\\\n\\midrule\n`;
+    tex += `\\textbf{Purpose} & ${d.models.map(() => e(purposeVal)).join(' & ')} \\\\\n`;
+    tex += `\\textbf{Model} & ${d.models.map(m => e(modelFlat(m))).join(' & ')} \\\\\n`;
+    tex += `\\textbf{Prompt disclosure} & ${d.models.map(() => e(d.pdText)).join(' & ')} \\\\\n`;
+    tex += `\\textbf{Prompt variation} & ${d.models.map(() => e(d.pvVal)).join(' & ')} \\\\\n`;
+    tex += `\\textbf{Validation} & ${d.models.map(() => e(valVal)).join(' & ')} \\\\\n`;
+  }
+  tex += `\\bottomrule\n\\end{tabular}\n`;
+  tex += `\\caption{AI use disclosure.}\n\\label{tab:ai-disclosure}\n\\end{table}`;
+  document.getElementById('latex-out').textContent = tex;
+  window._tex = tex;
+
+  document.getElementById('output-section').style.display = 'block';
+  document.getElementById('output-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* ────────────────────────────────────────────
+   Tab switching
+──────────────────────────────────────────── */
+let activeTab = 'preview';
+function switchTab(tab, btn) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-preview').classList.toggle('hidden', tab !== 'preview');
+  document.getElementById('tab-markdown').classList.toggle('hidden', tab !== 'markdown');
+  document.getElementById('tab-latex').classList.toggle('hidden', tab !== 'latex');
+  const copyBtn = document.getElementById('copy-btn');
+  copyBtn.textContent = tab === 'preview' ? 'Copy markdown' : 'Copy';
+}
+
+/* ────────────────────────────────────────────
+   Copy
+──────────────────────────────────────────── */
+function copyActive() {
+  const content = activeTab === 'latex' ? (window._tex || '') : (window._md || '');
+  navigator.clipboard.writeText(content).then(() => {
+    const btn = document.getElementById('copy-btn');
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    btn.classList.add('done');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('done'); }, 2000);
+  });
+}
+
+/* ────────────────────────────────────────────
+   Word export
+──────────────────────────────────────────── */
+async function downloadWord() {
+  const d = window._data;
+  if (!d) return;
+  const { Document, Packer, Paragraph, Table, TableRow, TableCell, TextRun, WidthType, ShadingType } = window.docx;
+
+  const multi = d.models.length > 1;
+  const totalDxa = 8500, dimWidth = 1800;
+  const detW = Math.floor((totalDxa - dimWidth) / (multi ? d.models.length : 1));
+
+  const border = {
+    top:    { style: 'single', size: 4, color: 'CBD5E1' },
+    bottom: { style: 'single', size: 4, color: 'CBD5E1' },
+    left:   { style: 'single', size: 4, color: 'CBD5E1' },
+    right:  { style: 'single', size: 4, color: 'CBD5E1' }
+  };
+
+  const hCell = text => new TableCell({
+    width: { size: text === 'Dimension' ? dimWidth : detW, type: WidthType.DXA },
+    shading: { fill: 'F1F5F9', type: ShadingType.CLEAR },
+    borders: border,
+    children: [new Paragraph({ children: [new TextRun({ text, bold: true, size: 18, font: 'Calibri', color: '1A3A5C' })] })]
+  });
+
+  const dCell = (text, isDim = false) => new TableCell({
+    width: { size: isDim ? dimWidth : detW, type: WidthType.DXA },
+    shading: isDim ? { fill: 'F8FAFC', type: ShadingType.CLEAR } : undefined,
+    borders: border,
+    children: [new Paragraph({ children: [new TextRun({ text: text || '—', size: 18, font: 'Calibri', bold: isDim, color: isDim ? '1A3A5C' : '1E293B' })] })]
+  });
+
+  const makeRow = (label, vals) => new TableRow({ children: [dCell(label, true), ...vals.map(v => dCell(v))] });
+
+  const purposeVal = d.purposes.join('; ') || '—';
+  const valVal     = d.valList.join('; ')  || '—';
+  const hdrCols    = ['Dimension', ...(multi ? d.models.map((_, i) => `Model ${i+1}`) : ['Details'])];
+
+  const doc = new Document({
+    sections: [{
+      properties: { page: { margin: { top: 720, bottom: 720, left: 900, right: 900 } } },
+      children: [
+        new Paragraph({ children: [new TextRun({ text: 'AI Use Disclosure', bold: true, size: 32, font: 'Calibri', color: '1A3A5C' })] }),
+        new Paragraph({ children: [new TextRun({ text: '' })] }),
+        new Table({
+          width: { size: totalDxa, type: WidthType.DXA },
+          rows: [
+            new TableRow({ children: hdrCols.map(h => hCell(h)), tableHeader: true }),
+            makeRow('Purpose', multi ? d.models.map(() => purposeVal) : [purposeVal]),
+            makeRow('Model', multi ? d.models.map(m => modelFlat(m)) : [d.models.length ? modelFlat(d.models[0]) : '—']),
+            makeRow('Prompt disclosure', multi ? d.models.map(() => d.pdText) : [d.pdText]),
+            makeRow('Prompt variation', multi ? d.models.map(() => d.pvVal) : [d.pvVal]),
+            makeRow('Validation', multi ? d.models.map(() => valVal) : [valVal])
+          ]
+        }),
+        new Paragraph({ children: [new TextRun({ text: '' })] }),
+        new Paragraph({ children: [new TextRun({ text: 'Generated by AI Use Disclosure Table Generator.', size: 14, font: 'Calibri', color: '94A3B8' })] })
+      ]
+    }]
+  });
+
+  const blob = await Packer.toBlob(doc);
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'ai-disclosure.docx'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ────────────────────────────────────────────
+   PDF export
+──────────────────────────────────────────── */
+function downloadPDF() {
+  const d = window._data;
+  if (!d) return;
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  const multi      = d.models.length > 1;
+  const purposeVal = d.purposes.join('; ') || '—';
+  const valVal     = d.valList.join('; ')  || '—';
+
+  let head, body;
+  if (!multi) {
+    head = [['Dimension', 'Details']];
+    body = [
+      ['Purpose',           purposeVal],
+      ['Model',             d.models.length ? modelFlat(d.models[0]) : '—'],
+      ['Prompt disclosure', d.pdText],
+      ['Prompt variation',  d.pvVal],
+      ['Validation',        valVal]
+    ];
+  } else {
+    head = [['Dimension', ...d.models.map((_, i) => `Model ${i+1}`)]];
+    body = [
+      ['Purpose',           ...d.models.map(() => purposeVal)],
+      ['Model',             ...d.models.map(m => modelFlat(m))],
+      ['Prompt disclosure', ...d.models.map(() => d.pdText)],
+      ['Prompt variation',  ...d.models.map(() => d.pvVal)],
+      ['Validation',        ...d.models.map(() => valVal)]
+    ];
+  }
+
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(14);
+  pdf.setTextColor(26, 58, 92);
+  pdf.text('AI Use Disclosure', 14, 16);
+
+  pdf.autoTable({
+    startY: 22, head, body,
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 3.5, overflow: 'linebreak', valign: 'top', lineColor: [203, 213, 225], lineWidth: 0.3 },
+    headStyles: { fillColor: [241, 245, 249], textColor: [26, 58, 92], fontStyle: 'bold', fontSize: 8 },
+    columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold', textColor: [26, 58, 92], fillColor: [248, 250, 252] } },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    margin: { left: 14, right: 14 }
+  });
+
+  const pages = pdf.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    pdf.setPage(i);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7);
+    pdf.setTextColor(148, 163, 184);
+    pdf.text('AI Use Disclosure Table Generator', 14, pdf.internal.pageSize.height - 8);
+    pdf.text(`${i} / ${pages}`, pdf.internal.pageSize.width - 20, pdf.internal.pageSize.height - 8);
+  }
+
+  pdf.save('ai-disclosure.pdf');
+}
+
+/* ────────────────────────────────────────────
+   Init
+──────────────────────────────────────────── */
+addModel();
+</script>
+</body>
+</html>
